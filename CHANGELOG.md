@@ -12,6 +12,8 @@ project adheres to [Semantic Versioning][semver].
 - changed: Return every driver error to Ecto SQL, as Ecto SQL's other adapters do. The adapter used to raise errors other than `Exqlite.Error` itself; Ecto SQL raises them now.
 - changed: `storage_up/1`, `storage_down/1` and `storage_status/1` start the driver's OTP application before calling the driver.
 - added: A driver may run transactions, through its optional `transaction/4`, `rollback/3` and `in_transaction?/2` callbacks.
+- added: The optional `structure_dump/2` and `structure_load/2` driver callbacks back `mix ecto.dump` and `mix ecto.load`. The adapter starts the driver's OTP application before calling them. The Exqlite driver runs the existing `sqlite3` commands.
+- changed: `dump_cmd/3` raises `ArgumentError` when the repo selects a driver other than Exqlite.
 
 ## v0.27.0
 

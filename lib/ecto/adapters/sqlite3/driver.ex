@@ -59,6 +59,24 @@ defmodule Ecto.Adapters.SQLite3.Driver do
   @callback storage_status(config :: keyword) :: :up | :down | {:error, term}
 
   @doc """
+  Writes the schema dump, for `mix ecto.dump`, as
+  `c:Ecto.Adapter.Structure.structure_dump/2` does. Without the callback,
+  the dump fails with an error. The adapter starts the driver's OTP
+  application before calling it.
+  """
+  @callback structure_dump(default :: String.t(), config :: keyword) ::
+              {:ok, String.t()} | {:error, term}
+
+  @doc """
+  Loads the schema dump, for `mix ecto.load`, as
+  `c:Ecto.Adapter.Structure.structure_load/2` does. Without the callback,
+  the load fails with an error. The adapter starts the driver's OTP
+  application before calling it.
+  """
+  @callback structure_load(default :: String.t(), config :: keyword) ::
+              {:ok, String.t()} | {:error, term}
+
+  @doc """
   Runs in place of the adapter's `c:Ecto.Adapter.Transaction.transaction/3`.
   `default` is the adapter's own implementation.
   """
@@ -89,7 +107,11 @@ defmodule Ecto.Adapters.SQLite3.Driver do
               default :: (Ecto.Adapter.adapter_meta() -> boolean)
             ) :: boolean
 
-  @optional_callbacks transaction: 4, rollback: 3, in_transaction?: 2
+  @optional_callbacks structure_dump: 2,
+                      structure_load: 2,
+                      transaction: 4,
+                      rollback: 3,
+                      in_transaction?: 2
 
   @doc false
   def from_config(config) do
