@@ -12,6 +12,7 @@ project adheres to [Semantic Versioning][semver].
 - changed: Return every driver error to Ecto SQL, as Ecto SQL's other adapters do. The adapter used to raise errors other than `Exqlite.Error` itself; Ecto SQL raises them now.
 - changed: `storage_up/1`, `storage_down/1` and `storage_status/1` start the driver's OTP application before calling the driver.
 - added: A driver may run transactions, through its optional `transaction/4`, `rollback/3` and `in_transaction?/2` callbacks.
+- changed: An error whose `:code` is SQLite's extended result code is recognized as a constraint error by that code: unique, primary key and rowid (`2067`, `1555`, `2579`), foreign key (`787`) and check (`275`). SQLite reports foreign-key `RESTRICT` violations as `1811` with the exact message `FOREIGN KEY constraint failed`, which also counts as a foreign-key constraint. Errors without an integer code are recognized by their message, as before. Unique and check constraints require a name from the message.
 
 ## v0.27.0
 

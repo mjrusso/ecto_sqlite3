@@ -11,8 +11,11 @@ defmodule Ecto.Adapters.SQLite3.Driver do
 
   The adapter generates SQLite SQL and converts types for every driver. A
   driver's results are accepted by shape: any struct or map with `:columns`,
-  `:rows` and `:num_rows`. Its errors are exceptions with a `:message`, which
-  the adapter reads to recognize constraint errors.
+  `:rows` and `:num_rows`. Its errors are exceptions with a `:message`.
+
+  If an error has an integer `:code`, the adapter reads it as SQLite's
+  extended result code and recognizes constraint errors by it. Without one,
+  it recognizes them by the message.
   """
 
   @doc """

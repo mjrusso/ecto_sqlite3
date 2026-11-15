@@ -143,34 +143,43 @@ defmodule Ecto.Adapters.SQLite3.Connection do
     end
   end
 
+  @sqlite_constraint_check 275
+  @sqlite_constraint_foreignkey 787
+  @sqlite_constraint_primarykey 1555
+  @sqlite_constraint_trigger 1811
+  @sqlite_constraint_unique 2067
+  @sqlite_constraint_rowid 2579
+
   @impl true
-  def to_constraints(
-        %{message: "UNIQUE constraint failed: index " <> constraint},
-        _opts
-      ) do
-    [unique: String.trim(constraint, ~s('))]
-  end
-
-  def to_constraints(
-        %{message: "UNIQUE constraint failed: " <> constraint},
-        _opts
-      ) do
-    [unique: constraint_name_hack(constraint)]
-  end
-
-  def to_constraints(%{message: "FOREIGN KEY constraint failed"}, _opts) do
-    # unfortunately we have no other date from SQLite
-    [foreign_key: nil]
-  end
-
-  def to_constraints(
-        %{message: "CHECK constraint failed: " <> name},
-        _opts
-      ) do
-    [check: name]
-  end
+  def to_constraints(%{message: message} = error, _opts),
+    do: constraint(Map.get(error, :code), message)
 
   def to_constraints(_, _), do: []
+
+  defp constraint(@sqlite_constraint_foreignkey, _message), do: [foreign_key: nil]
+
+  # SQLite implements foreign-key RESTRICT with an internal trigger.
+  defp constraint(code, "FOREIGN KEY constraint failed")
+       when not is_integer(code) or code == @sqlite_constraint_trigger,
+       do: [foreign_key: nil]
+
+  defp constraint(code, "UNIQUE constraint failed: " <> name)
+       when not is_integer(code) or
+              code in [
+                @sqlite_constraint_unique,
+                @sqlite_constraint_primarykey,
+                @sqlite_constraint_rowid
+              ],
+       do: [unique: unique_name(name)]
+
+  defp constraint(code, "CHECK constraint failed: " <> name)
+       when not is_integer(code) or code == @sqlite_constraint_check,
+       do: [check: name]
+
+  defp constraint(_code, _message), do: []
+
+  defp unique_name("index " <> name), do: String.trim(name, ~s('))
+  defp unique_name(columns), do: constraint_name_hack(columns)
 
   ##
   ## Queries

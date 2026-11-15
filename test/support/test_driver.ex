@@ -21,7 +21,7 @@ end
 
 defmodule EctoSQLite3.TestDriver.Error do
   @moduledoc false
-  defexception [:message]
+  defexception [:message, :code]
 end
 
 defmodule EctoSQLite3.TestDriver.Connection do
@@ -120,7 +120,9 @@ defmodule EctoSQLite3.TestDriver.Connection do
   defp result(%Exqlite.Result{} = r),
     do: %Result{columns: r.columns, rows: r.rows, num_rows: r.num_rows}
 
-  defp error(%Exqlite.Error{message: message}), do: %Error{message: message}
+  # Exqlite.Error has no :code before the exqlite release that adds it.
+  defp error(%{message: message} = err),
+    do: %Error{message: message, code: Map.get(err, :code)}
 end
 
 defmodule EctoSQLite3.TestDriver do

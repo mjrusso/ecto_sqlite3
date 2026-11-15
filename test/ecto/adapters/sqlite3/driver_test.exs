@@ -104,6 +104,36 @@ defmodule Ecto.Adapters.SQLite3.DriverTest do
     refute_received {:test_driver, :prepare, "SELECT " <> _}
   end
 
+  test "a trigger's error with a constraint's message is a constraint error only without a code" do
+    Repo.query!("""
+    CREATE TRIGGER notes_no_x BEFORE INSERT ON notes WHEN NEW.title = 'x'
+    BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: notes.title'); END
+    """)
+
+    changeset = Note.changeset(%Note{}, %{title: "x"})
+
+    if Map.has_key?(%Exqlite.Error{}, :code) do
+      assert_raise TestDriver.Error, fn -> Repo.insert(changeset) end
+    else
+      assert {:error, %{errors: [title: {"has already been taken", _}]}} =
+               Repo.insert(changeset)
+    end
+  end
+
+  test "ON DELETE RESTRICT is reported as a foreign key constraint" do
+    Repo.query!("""
+    CREATE TABLE comments (
+      note_id INTEGER REFERENCES notes(id) ON DELETE RESTRICT
+    )
+    """)
+
+    note = Repo.insert!(%Note{title: "referenced"})
+    Repo.query!("INSERT INTO comments VALUES (?)", [note.id])
+
+    error = assert_raise Ecto.ConstraintError, fn -> Repo.delete(note) end
+    assert error.type == :foreign_key
+  end
+
   test "queries run through the driver, whose results and errors are read by their shape" do
     assert %TestDriver.Result{} = Repo.query!("SELECT 1")
 
