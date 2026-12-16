@@ -74,4 +74,65 @@ defmodule Ecto.Adapters.SQLite3.Driver.Exqlite do
         :ok = Exqlite.Connection.disconnect(:normal, state)
     end
   end
+
+  @impl true
+  def structure_dump(default, config) do
+    path = config[:dump_path] || Path.join(default, "structure.sql")
+
+    with {:ok, contents} <- dump_schema(config),
+         {:ok, versions} <- dump_versions(config) do
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, contents <> versions)
+      {:ok, path}
+    end
+  end
+
+  @impl true
+  def structure_load(default, config) do
+    path = config[:dump_path] || Path.join(default, "structure.sql")
+
+    case run_with_cmd("sqlite3", [config[:database], ".read #{path}"]) do
+      {_output, 0} -> {:ok, path}
+      {output, _} -> {:error, output}
+    end
+  end
+
+  @doc false
+  def dump_cmd(args, opts, config) do
+    run_with_cmd("sqlite3", ["-init", "/dev/null", config[:database] | args], opts)
+  end
+
+  defp dump_versions(config) do
+    table = config[:migration_source] || "schema_migrations"
+
+    # `.dump` command also returns CREATE TABLE which will clash with CREATE we already run in dump_schema
+    # So we set mode to insert which makes every SELECT statement to issue the result
+    # as the INSERT statements instead of pure text data.
+    case run_with_cmd("sqlite3", [
+           config[:database],
+           ".mode insert #{table}",
+           "SELECT * FROM #{table}"
+         ]) do
+      {output, 0} -> {:ok, output}
+      {output, _} -> {:error, output}
+    end
+  end
+
+  defp dump_schema(config) do
+    case run_with_cmd("sqlite3", [config[:database], ".schema"]) do
+      {output, 0} -> {:ok, output}
+      {output, _} -> {:error, output}
+    end
+  end
+
+  defp run_with_cmd(cmd, args, cmd_opts \\ []) do
+    unless System.find_executable(cmd) do
+      raise "could not find executable `#{cmd}` in path, " <>
+              "please guarantee it is available before running ecto commands"
+    end
+
+    cmd_opts = Keyword.put_new(cmd_opts, :stderr_to_stdout, true)
+
+    System.cmd(cmd, args, cmd_opts)
+  end
 end

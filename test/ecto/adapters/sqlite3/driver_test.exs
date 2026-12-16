@@ -175,6 +175,63 @@ defmodule Ecto.Adapters.SQLite3.DriverTest do
              Repo.query!("SELECT 1", [], driver: SQLite3.Driver.Exqlite)
   end
 
+  test "dump_cmd rejects custom drivers before opening a local file" do
+    path = Temp.path!()
+    on_exit(fn -> File.rm(path) end)
+    config = [database: path, driver: TestDriver]
+    message = "dump_cmd/3 is unavailable for driver #{inspect(TestDriver)}"
+
+    assert_raise ArgumentError, message, fn ->
+      SQLite3.dump_cmd(["CREATE TABLE notes (id INTEGER)"], [], config)
+    end
+
+    refute File.exists?(path)
+  end
+
+  defmodule StructureDriver do
+    def otp_app, do: :ecto_sqlite3_structure_test
+
+    def structure_dump(default, config), do: structure_path(default, config)
+    def structure_load(default, config), do: structure_path(default, config)
+
+    defp structure_path(default, config) do
+      if List.keymember?(Application.started_applications(), otp_app(), 0) do
+        {:ok, Path.join(default, Keyword.fetch!(config, :filename))}
+      else
+        {:error, :driver_app_stopped}
+      end
+    end
+  end
+
+  test "structure callbacks start the driver's application and receive the configuration" do
+    app = StructureDriver.otp_app()
+    :ok = :application.load({:application, app, applications: [:kernel, :stdlib]})
+
+    on_exit(fn ->
+      Application.stop(app)
+      Application.unload(app)
+    end)
+
+    config = [driver: StructureDriver, filename: "structure.sql"]
+    assert {:ok, "priv/structure.sql"} = SQLite3.structure_dump("priv", config)
+    assert :ok = Application.stop(app)
+    assert {:ok, "priv/structure.sql"} = SQLite3.structure_load("priv", config)
+  end
+
+  defmodule NoStructureDriver do
+  end
+
+  test "a driver without the dump and load callbacks cannot dump or load" do
+    config = [database: Temp.path!(), driver: NoStructureDriver]
+    message = "the driver #{inspect(NoStructureDriver)} does not define"
+
+    assert SQLite3.structure_dump("priv", config) ==
+             {:error, message <> " structure_dump/2"}
+
+    assert SQLite3.structure_load("priv", config) ==
+             {:error, message <> " structure_load/2"}
+  end
+
   test "transactions go through the driver's callbacks" do
     assert {:error, :undone} =
              Repo.transaction(fn ->

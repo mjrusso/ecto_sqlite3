@@ -13,6 +13,8 @@ project adheres to [Semantic Versioning][semver].
 - changed: `storage_up/1`, `storage_down/1` and `storage_status/1` start the driver's OTP application before calling the driver.
 - added: A driver may run transactions, through its optional `transaction/4`, `rollback/3` and `in_transaction?/2` callbacks.
 - changed: An error whose `:code` is SQLite's extended result code is recognized as a constraint error by that code: unique, primary key and rowid (`2067`, `1555`, `2579`), foreign key (`787`) and check (`275`). SQLite reports foreign-key `RESTRICT` violations as `1811` with the exact message `FOREIGN KEY constraint failed`, which also counts as a foreign-key constraint. Errors without an integer code are recognized by their message, as before. Unique and check constraints require a name from the message.
+- added: The optional `structure_dump/2` and `structure_load/2` driver callbacks back `mix ecto.dump` and `mix ecto.load`. The adapter starts the driver's OTP application before calling them. The Exqlite driver runs the existing `sqlite3` commands.
+- changed: `dump_cmd/3` raises `ArgumentError` when the repo selects a driver other than Exqlite.
 
 ## v0.27.0
 

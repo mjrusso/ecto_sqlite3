@@ -97,6 +97,38 @@ defmodule Ecto.Adapters.SQLite3ConnTest do
     end
   end
 
+  test "the default driver dumps and loads the schema and migrations" do
+    dir = Temp.mkdir!()
+    on_exit(fn -> File.rm_rf(dir) end)
+
+    source = [database: Path.join(dir, "source.db")]
+    target = [database: Path.join(dir, "target.db")]
+    dump = Path.join(dir, "structure.sql")
+
+    connection = start_supervised!({Exqlite, source}, id: :source)
+
+    Exqlite.query!(
+      connection,
+      "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT)"
+    )
+
+    Exqlite.query!(
+      connection,
+      "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY)"
+    )
+
+    Exqlite.query!(connection, "INSERT INTO schema_migrations VALUES (1)")
+
+    assert {:ok, ^dump} = SQLite3.structure_dump(dir, source)
+    assert {:ok, ^dump} = SQLite3.structure_load(dir, target)
+
+    loaded = start_supervised!({Exqlite, target}, id: :target)
+    assert %{rows: []} = Exqlite.query!(loaded, "SELECT id, title FROM notes")
+
+    assert %{rows: [[1]]} =
+             Exqlite.query!(loaded, "SELECT version FROM schema_migrations")
+  end
+
   describe "dump_cmd/3" do
     test "runs command" do
       opts = [database: Temp.path!()]
